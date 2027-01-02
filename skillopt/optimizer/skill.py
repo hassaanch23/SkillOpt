@@ -6,6 +6,7 @@ Analogous to optimizer.step() in neural network training.
 """
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -79,6 +80,23 @@ def _strip_slow_update_markers(text: str) -> str:
     )
 
 
+def _strip_outer_whitespace(text: str) -> str:
+    """Strip whitespace around *text*, except for the indentation of its first line."""
+    return re.sub(r"\A\s*\n", "", text.rstrip())
+
+
+def _replacement(target: str, content: str) -> str:
+    """Return *content* with the indentation and line breaks it needs in place of *target*."""
+    if not content:
+        return ""
+    if not target[0].isspace():
+        # The skill already has the indentation in front of the target.
+        content = content.lstrip()
+    leading = target[: len(target) - len(target.lstrip("\r\n"))]
+    trailing = target[len(target.rstrip()):]
+    return leading + content + trailing
+
+
 def _edit_fields(edit: EditType | dict | None) -> tuple[str, str | None, str]:
     if edit is None:
         return "", "", ""
@@ -92,7 +110,7 @@ def _edit_fields(edit: EditType | dict | None) -> tuple[str, str | None, str]:
     if raw_content is None:
         content: str | None = "" if op == "delete" else None
     else:
-        content = _strip_slow_update_markers(raw_content.strip())
+        content = _strip_slow_update_markers(_strip_outer_whitespace(raw_content))
     raw_target = (
         edit.target
         if hasattr(edit, "target")
@@ -118,6 +136,9 @@ def _apply_edit_with_report(skill: str, edit: EditType | dict | None) -> tuple[s
         return skill, report
 
     op, content, target = _edit_fields(edit)
+    if content and (op == "append" or (op == "insert_after" and (not target or target not in skill))):
+        # There is no line to indent the content under.
+        content = content.lstrip()
     report = {
         "op": op,
         "target": target[:200],
@@ -185,7 +206,7 @@ def _apply_edit_with_report(skill: str, edit: EditType | dict | None) -> tuple[s
         report["status"] = "skipped_replace_target_not_found"
         return skill, report
     report["status"] = "applied_replace"
-    return skill.replace(target, content, 1), report
+    return skill.replace(target, _replacement(target, content), 1), report
 
 
 def apply_edit(skill: str, edit: EditType | dict) -> str:

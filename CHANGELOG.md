@@ -176,6 +176,10 @@ All notable changes to SkillOpt are documented here. This project adheres to
   and evidence that accuracy and saved artifacts are unchanged.
 
 ### Fixed
+- `replace` and `insert_after` edits keep the indentation and the line breaks of
+  the skill. A nested bullet no longer moves to the top level, and a target that
+  ends in a newline no longer joins the new text with the next line. Candidate
+  skills can differ from earlier runs for edits with such whitespace.
 - SkillOpt-Sleep no longer counts sessions without a recorded folder as part of
   the project it's run from. `--scope all` still includes them. An empty entry in
   a project list no longer stands for the current folder (#622).
